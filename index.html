@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>团队成员周报台账</title>
+<style>
+  :root {
+    --bg: #f5f7fa; --card: #ffffff; --line: #e3e8ef;
+    --ink: #1f2937; --muted: #6b7280; --accent: #2563eb;
+    --ok: #16a34a; --warn: #d97706; --danger: #dc2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; background: var(--bg); color: var(--ink); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  header h1 { font-size: 22px; }
+  .badge-week { background: #eef2ff; color: var(--accent); border-radius: 999px; padding: 5px 14px; font-size: 13px; font-weight: 600; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 15px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  section h2::before { content: ""; width: 6px; height: 16px; background: var(--accent); border-radius: 3px; }
+  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 5px; }
+  input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; width: 100%; color: var(--ink); }
+  textarea { min-height: 90px; resize: vertical; }
+  .grid-form { display: grid; grid-template-columns: 1fr 1fr 2.4fr; gap: 12px; }
+  .grid-form textarea { grid-column: 1 / -1; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 8px 14px; font-size: 13px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { opacity: .92; }
+  button.danger { color: var(--danger); }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  /* 成员管理 */
+  .members { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: #f3f4f6; border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+  .chip button { border: none; background: transparent; padding: 1px 4px; color: var(--muted); font-size: 12px; }
+  .chip button:hover { color: var(--ink); }
+  .member-add { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .member-add input { width: 220px; }
+  /* 当周填报看板 */
+  .board-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .board-controls input { width: 190px; }
+  .stats-strip { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
+  .stats-strip b { color: var(--ink); font-size: 16px; }
+  .board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .card-member { border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .card-member .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .card-member h3 { font-size: 15px; }
+  .status { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+  .status.ok { background: #dcfce7; color: var(--ok); }
+  .status.no { background: #fee2e2; color: var(--danger); }
+  .card-member .summary { font-size: 13px; line-height: 1.6; color: #374151; word-break: break-all; }
+  .card-member .meta { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .card-member.empty .summary { color: var(--muted); font-style: italic; }
+  /* 历史台账 */
+  .filters { display: grid; grid-template-columns: 1fr 1fr 1.4fr auto; gap: 10px; align-items: end; margin-bottom: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f9fafb; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  td.summary-cell { max-width: 420px; }
+  td.summary-cell .brief { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.5; }
+  tr:hover { background: #f8fafc; }
+  .ops button { padding: 3px 8px; font-size: 12px; margin-right: 4px; }
+  .empty-msg { text-align: center; color: var(--muted); padding: 30px 0; font-size: 13px; }
+  /* 弹窗 */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .modal.show { display: flex; }
+  .modal .box { background: #fff; border-radius: 12px; padding: 20px; width: min(460px, 92vw); }
+  .modal h3 { margin-bottom: 14px; font-size: 16px; }
+  .modal .btn-row { justify-content: flex-end; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>📋 团队成员周报台账</h1>
+    <span class="badge-week" id="currentWeekBadge"></span>
+  </header>
+
+  <!-- ============ 成员管理 ============ -->
+  <section>
+    <h2>团队成员（预设 7 人，可增删改）</h2>
+    <div class="member-add">
+      <input id="newMemberName" placeholder="输入新成员姓名" maxlength="20">
+      <button class="primary" onclick="addMember()">＋ 添加成员</button>
+    </div>
+    <div class="members" id="membersList"></div>
+  </section>
+
+  <!-- ============ 本周填报 ============ -->
+  <section>
+    <h2>本周周报填报</h2>
+    <div class="grid-form">
+      <div>
+        <label>成员姓名</label>
+        <select id="formMember"></select>
+      </div>
+      <div>
+        <label>所属周次（如 2025-W36）</label>
+        <input id="formWeek" maxlength="16">
+      </div>
+      <div>
+        <label>本周工作小结</label>
+        <textarea id="formSummary" placeholder="请填写本周完成的工作……"></textarea>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="primary" onclick="submitReport()">提交填报</button>
+      <button onclick="resetFormToCurrentWeek()">重置为当前周</button>
+    </div>
+  </section>
+
+  <!-- ============ 当周填报看板 ============ -->
+  <section>
+    <h2>当周填报情况（七人状态）</h2>
+    <div class="board-controls">
+      <label>查看周次</label>
+      <input id="boardWeek" maxlength="16">
+      <button onclick="boardWeek.value = currentWeekLabel(); renderBoard();">当前周</button>
+      <button onclick="goToFilteredWeek()">在历史台账中筛选此周</button>
+    </div>
+    <div class="stats-strip" id="boardStats"></div>
+    <div class="board-grid" id="boardGrid"></div>
+  </section>
+
+  <!-- ============ 历史台账 ============ -->
+  <section>
+    <h2>历史周报台账（筛选与汇总）</h2>
+    <div class="filters">
+      <div>
+        <label>按成员</label>
+        <select id="fMember"></select>
+      </div>
+      <div>
+        <label>按周次（前缀匹配）</label>
+        <input id="fWeek" placeholder="例如 2025-W3">
+      </div>
+      <div>
+        <label>关键词搜索小结</label>
+        <input id="fKeyword" placeholder="搜索工作小结内容">
+      </div>
+      <div>
+        <button onclick="exportJSON()">导出 JSON</button>
+        <button onclick="exportCSV()">导出 CSV</button>
+        <button onclick="importFile()">导入备份</button>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>#</th><th>姓名</th><th>周次</th><th>本周工作小结</th><th>提交时间</th><th>操作</th></tr>
+      </thead>
+      <tbody id="recordsBody"></tbody>
+    </table>
+    <div class="empty-msg" id="emptyMsg" style="display:none">暂无匹配的记录</div>
+  </section>
+
+  <input type="file" id="importFileInput" accept=".json" style="display:none" onchange="importFile(this)">
+</div>
+
+<!-- ============ 编辑弹窗 ============ -->
+<div class="modal" id="editModal">
+  <div class="box">
+    <h3>编辑周报记录</h3>
+    <label>成员姓名</label>
+    <input id="editMember" maxlength="20">
+    <label style="margin-top:10px">所属周次</label>
+    <input id="editWeek" maxlength="16">
+    <label style="margin-top:10px">本周工作小结</label>
+    <textarea id="editSummary" rows="5"></textarea>
+    <div class="btn-row">
+      <button onclick="closeModal()">取消</button>
+      <button class="primary" onclick="saveEdit()">保存修改</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= 数据层 ================= */
+const STORAGE_KEY = 'team-weekly-ledger-v1';
+const DEFAULT_MEMBERS = ['张伟','李娜','王磊','刘静','陈杰','孙丽','周明'];
+
+let state = load();
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* 损坏则重建 */ }
+  return { members: DEFAULT_MEMBERS.slice(), records: [] };
+}
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+/* ================= 工具函数 ================= */
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+// ISO 周次：当前周标签，如 2025-W36
+function isoWeek(date) {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((d - yearStart) / 86400000 / 7);
+}
+function currentWeekLabel() {
+  const now = new Date();
+  return `${now.getFullYear()}-W${pad(isoWeek(now))}`;
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+/* ================= 成员管理 ================= */
+function addMember() {
+  const name = document.getElementById('newMemberName').value.trim();
+  if (!name) return alert('请输入成员姓名');
+  if (state.members.includes(name)) return alert('该成员已存在');
+  state.members.push(name);
+  document.getElementById('newMemberName').value = '';
+  save(); renderAll();
+}
+function editMember(i) {
+  const name = prompt(`修改成员姓名（当前：${state.members[i]}）`, state.members[i]);
+  if (name === null || !name.trim()) return;
+  const newName = name.trim();
+  if (state.members.some(m => m === newName)) return alert('该姓名已存在');
+  // 同步更新历史记录的姓名，保证记录归属一致
+  state.records.forEach(r => { if (r.name === state.members[i]) r.name = newName; });
+  state.members[i] = newName;
+  save(); renderAll();
+}
+function removeMember(i) {
+  if (!confirm(`删除成员「${state.members[i]}」？其历史周报记录将保留在台账中。`)) return;
+  state.members.splice(i, 1);
+  save(); renderAll();
+}
+function renderMembers() {
+  const list = document.getElementById('membersList');
+  list.innerHTML = state.members.map((m, i) => `
+    <span class="chip">${esc(m)}
+      <button title="修改" onclick="editMember(${i})">✏️</button>
+      <button title="删除" onclick="removeMember(${i})">✕</button>
+    </span>`).join('');
+  // 同步成员下拉（填报 + 筛选）
+  document.getElementById('formMember').innerHTML =
+    state.members.map(m => `<option ${m === formMember.value ? 'selected' : ''}>${esc(m)}</option>`).join('');
+  document.getElementById('fMember').innerHTML =
+    `<option value="">全部成员</option>` +
+    [...new Set(state.records.map(r => r.name).concat(state.members))]
+      .sort().map(m => `<option ${m === fMember.value ? 'selected' : ''}>${esc(m)}</option>`).join('');
+}
+
+/* ================= 填报提交 ================= */
+const formMember = document.getElementById('formMember');
+function submitReport() {
+  const name = formMember.value;
+  const week = document.getElementById('formWeek').value.trim();
+  const summary = document.getElementById('formSummary').value.trim();
+  if (!name) return alert('请选择成员');
+  if (!week) return alert('请填写所属周次');
+  if (!summary) return alert('请填写本周工作小结');
+  state.records.push({
+    id: uid(), name, week, summary, submittedAt: new Date().toISOString()
+  });
+  save(); renderAll();
+  document.getElementById('formSummary').value = '';
+}
+function resetFormToCurrentWeek() {
+  document.getElementById('formWeek').value = currentWeekLabel();
+}
+
+/* ================= 当周看板 ================= */
+function renderBoard() {
+  const week = document.getElementById('boardWeek').value.trim();
+  const grid = document.getElementById('boardGrid');
+  const weekRecords = state.records.filter(r => r.week === week);
+  const submitted = new Set(weekRecords.map(r => r.name));
+
+  const cards = state.members.map(m => {
+    const recs = weekRecords.filter(r => r.name === m).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+    const latest = recs[0];
+    const status = recs.length ? '<span class="status ok">已提交</span>' : '<span class="status no">未提交</span>';
+    const body = recs.length
+      ? `<div class="summary">${esc(latest.summary)}</div>
+         <div class="meta">提交于 ${fmtTime(latest.submittedAt)}${recs.length > 1 ? `（本周共 ${recs.length} 次填报）` : ''}</div>`
+      : `<div class="summary empty">等待该成员填报……</div><div class="meta"></div>`;
+    return `<div class="card-member ${recs.length ? '' : 'empty'}">
+      <div class="top"><h3>${esc(m)}</h3>${status}</div>
+      ${body}
+    </div>`;
+  }).join('');
+
+  const totalChars = weekRecords.reduce((s, r) => s + r.summary.length, 0);
+  document.getElementById('boardStats').innerHTML = `
+    <span>已填报 <b>${submitted.size} / ${state.members.length}</b></span>
+    <span>本周记录 <b>${weekRecords.length}</b> 条</span>
+    <span>累计内容 <b>${totalChars}</b> 字</span>`;
+  grid.innerHTML = cards;
+}
+
+function goToFilteredWeek() {
+  document.getElementById('fWeek').value = document.getElementById('boardWeek').value.trim();
+  document.getElementById('fMember').value = '';
+  document.getElementById('fKeyword').value = '';
+  renderRecords();
+  document.querySelector('section h2').closest('section'); // noop
+  document.querySelectorAll('section')[2].scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ================= 历史台账（筛选 + 编辑） ================= */
+function getFilteredRecords() {
+  const m = document.getElementById('fMember').value;
+  const w = document.getElementById('fWeek').value.trim();
+  const k = document.getElementById('fKeyword').value.trim().toLowerCase();
+  return state.records
+    .filter(r =>
+      (!m || r.name === m) &&
+      (!w || r.week.startsWith(w)) &&
+      (!k || r.summary.toLowerCase().includes(k))
+    )
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+}
+function renderRecords() {
+  const rows = getFilteredRecords();
+  const body = document.getElementById('recordsBody');
+  const empty = document.getElementById('emptyMsg');
+  if (!rows.length) { body.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  body.innerHTML = rows.map((r, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td>${esc(r.name)}</td>
+      <td>${esc(r.week)}</td>
+      <td class="summary-cell" title="${esc(r.summary)}">
+        <div class="brief">${esc(r.summary)}</div>
+      </td>
+      <td>${fmtTime(r.submittedAt)}</td>
+      <td class="ops">
+        <button onclick="openEdit('${r.id}')">编辑</button>
+        <button class="danger" onclick="deleteRecord('${r.id}')">删除</button>
+      </td>
+    </tr>`).join('');
+}
+
+function openEdit(id) {
+  const r = state.records.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('editMember').value = r.name;
+  document.getElementById('editWeek').value = r.week;
+  document.getElementById('editSummary').value = r.summary;
+  document.getElementById('editModal').classList.add('show');
+}
+function saveEdit() {
+  const id = document.querySelector('#editModal .box') ? null : null; // id via closure below
+}
+// 用闭包保存当前编辑的 id
+let editingId = null;
+function openEdit(id) {
+  editingId = id;
+  const r = state.records.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('editMember').value = r.name;
+  document.getElementById('editWeek').value = r.week;
+  document.getElementById('editSummary').value = r.summary;
+  document.getElementById('editModal').classList.add('show');
+}
+function saveEdit() {
+  const r = state.records.find(x => x.id === editingId);
+  if (!r) return;
+  const name = document.getElementById('editMember').value.trim();
+  const week = document.getElementById('editWeek').value.trim();
+  const summary = document.getElementById('editSummary').value.trim();
+  if (!name || !week || !summary) return alert('姓名、周次与小结均不能为空');
+  r.name = name; r.week = week; r.summary = summary;
+  closeModal(); save(); renderAll();
+}
+function closeModal() { document.getElementById('editModal').classList.remove('show'); }
+function deleteRecord(id) {
+  if (!confirm('确认删除这条周报记录？')) return;
+  state.records = state.records.filter(r => r.id !== id);
+  save(); renderAll();
+}
+
+/* ================= 导出 / 导入 ================= */
+function downloadBlob(name, content, type) {
+  const blob = new Blob([content], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name; a.click();
+  URL.revokeObjectURL(a.href);
+}
+function exportJSON() {
+  downloadBlob(`weekly-ledger-${currentWeekLabel().replace(/-/g,'_')}.json`,
+    JSON.stringify(state, null, 2), 'application/json');
+}
+function exportCSV() {
+  const head = ['姓名', '周次', '本周工作小结', '提交时间'];
+  const row = r => [r.name, r.week, r.summary, fmtTime(r.submittedAt)];
+  const csv = [head, ...state.records.map(row)].map(c => c.map(x => '"' + String(x).replace(/"/g, '""').replace(/\n/g, '\r\n') + '"').join(',')).join('\r\n');
+  downloadBlob('weekly-ledger.csv', csv, 'text/csv;charset=utf-8');
+}
+function importFile(input) {
+  const file = input && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data.members) || !Array.isArray(data.records)) throw new Error('格式不正确');
+      if (!confirm(`导入将覆盖当前台账（当前 ${state.records.length} 条记录）。继续？`)) return;
+      state = { members: data.members, records: data.records };
+      save(); renderAll(); alert('导入成功');
+    } catch (e) { alert('导入失败：' + e.message); }
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+
+/* ================= 总渲染 ================= */
+function renderAll() {
+  document.getElementById('currentWeekBadge').textContent = '当前周：' + currentWeekLabel();
+  renderMembers();
+  document.getElementById('formWeek').value = document.getElementById('formWeek').value || currentWeekLabel();
+  renderBoard();
+  renderRecords();
+}
+document.getElementById('boardWeek').addEventListener('input', () => renderBoard());
+document.getElementById('fMember').addEventListener('change', renderRecords);
+document.getElementById('fWeek').addEventListener('input', renderRecords);
+document.getElementById('fKeyword').addEventListener('input', renderRecords);
+
+renderAll();
+</script>
+</body>
+</html>
